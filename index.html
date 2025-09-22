@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced To-Do List</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.globe.min.js"></script>
+<style>
+  body {
+    font-family: 'Inter', sans-serif;
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  header {
+    background: rgba(0,0,0,0.2);
+    text-align: center;
+    padding: 2rem 1rem;
+    backdrop-filter: blur(5px);
+    box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 2rem;
+    letter-spacing: 1px;
+  }
+
+  #todo-app {
+    flex: 1;
+    max-width: 700px;
+    margin: 2rem auto;
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 2rem;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .controls input, .controls button {
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    border: none;
+    font-size: 1rem;
+  }
+
+  .controls input {
+    flex: 1;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    outline: none;
+  }
+
+  .controls input::placeholder {
+    color: rgba(255,255,255,0.7);
+  }
+
+  .controls button {
+    background: #ffb347;
+    background: linear-gradient(45deg, #ffb347, #ffcc33);
+    color: #022;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-weight: 600;
+  }
+
+  .controls button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+
+  #task-list {
+    margin-top: 1rem;
+  }
+
+  .task {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.1);
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 0.8rem;
+    transition: background 0.3s ease;
+  }
+
+  .task.dragging {
+    opacity: 0.6;
+    transform: scale(0.98);
+  }
+
+  .task.completed span {
+    text-decoration: line-through;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .task button {
+    background: transparent;
+    border: none;
+    color: #ff6b6b;
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+
+  footer {
+    text-align: center;
+    padding: 1.5rem 1rem;
+    background: rgba(0,0,0,0.3);
+    backdrop-filter: blur(5px);
+  }
+
+  footer p {
+    margin: 0.3rem 0;
+  }
+
+  footer a {
+    color: #ffeb3b;
+    text-decoration: none;
+    margin: 0 8px;
+    font-weight: 600;
+    transition: color 0.3s ease;
+  }
+
+  footer a:hover {
+    color: #fff;
+  }
+
+  small {
+    color: rgba(255,255,255,0.7);
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Advanced To-Do List</h1>
+  </header>
+
+  <div id="todo-app">
+    <div class="controls">
+      <input type="text" id="new-task" placeholder="Add a new task...">
+      <input type="datetime-local" id="due-date">
+      <input type="number" id="reminder-mins" placeholder="Reminder (mins before)" style="width:150px;">
+      <button onclick="addTask()">Add</button>
+    </div>
+    <div class="controls">
+      <button onclick="filterTasks('all')">All</button>
+      <button onclick="filterTasks('active')">Active</button>
+      <button onclick="filterTasks('completed')">Completed</button>
+      <button onclick="sortByDue()">Sort by Due</button>
+      <button onclick="exportTasks()">Export</button>
+      <input type="file" id="import-file" onchange="importTasks(event)">
+      <button onclick="clearCompleted()">Clear Completed</button>
+    </div>
+    <div id="task-list"></div>
+  </div>
+
+  <footer>
+    <p>Developed by <strong>Vinod Choudhary</strong></p>
+    <p>
+      <a href="mailto:vinodbusiness01@gmail.com">Email</a> |
+      <a href="https://www.linkedin.com/in/vinod-choudharyyy?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=android_app" target="_blank">LinkedIn</a> |
+      <a href="https://github.com/vinodchoudharyy" target="_blank">GitHub</a>
+    </p>
+  </footer>
+
+  <script>
+    VANTA.GLOBE({
+      el: "body",
+      mouseControls: true,
+      touchControls: false,
+      gyroControls: false,
+      minHeight: 200.00,
+      minWidth: 200.00,
+      scale: 1.00,
+      scaleMobile: 1.00
+    })
+  </script>
+
+  <script>
+    let tasks = JSON.parse(localStorage.getItem('tasks')||'[]');
+    let currentFilter = 'all';
+
+    function saveTasks(){localStorage.setItem('tasks',JSON.stringify(tasks));}
+    function renderTasks(){
+      const list=document.getElementById('task-list');
+      list.innerHTML='';
+      tasks.forEach((task,i)=>{
+        if(currentFilter==='active' && task.completed) return;
+        if(currentFilter==='completed' && !task.completed) return;
+        const div=document.createElement('div');
+        div.dataset.index = i; // Add index for reordering
+        div.className='task'+(task.completed?' completed':'');
+        div.draggable=true;
+        div.ondragstart=e=>{div.classList.add('dragging');e.dataTransfer.setData('text/plain',i);};
+        div.ondragend=()=>div.classList.remove('dragging');
+        div.ondblclick=()=>editTask(i);
+        let dueInfo=task.due?`<small>Due: ${task.due}${isOverdue(task.due)&&!task.completed?' (Overdue)':''}</small>`:'';
+        div.innerHTML=`<span><input type='checkbox' ${task.completed?'checked':''} onchange='toggleTask(${i})'> ${task.text}${dueInfo}</span>
+        <span><button onclick='deleteTask(${i})'>❌</button></span>`;
+        list.appendChild(div);
+      });
+    }
+
+    function addTask(){
+      const text=document.getElementById('new-task').value.trim();
+      if(!text) return;
+      const due=document.getElementById('due-date').value;
+      const reminder=document.getElementById('reminder-mins').value;
+      tasks.push({text,completed:false,due,reminder});
+      saveTasks();renderTasks();
+      document.getElementById('new-task').value='';
+      document.getElementById('due-date').value='';
+      document.getElementById('reminder-mins').value='';
+    }
+
+    function toggleTask(i){tasks[i].completed=!tasks[i].completed;saveTasks();renderTasks();}
+    function deleteTask(i){tasks.splice(i,1);saveTasks();renderTasks();}
+    function filterTasks(f){currentFilter=f;renderTasks();}
+    function isOverdue(due){return new Date(due)<new Date();}
+    function sortByDue(){tasks.sort((a,b)=>new Date(a.due||9999999999999)-new Date(b.due||9999999999999));saveTasks();renderTasks();}
+    function clearCompleted(){tasks=tasks.filter(t=>!t.completed);saveTasks();renderTasks();}
+    function exportTasks(){const blob=new Blob([JSON.stringify(tasks)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='tasks.json';a.click();}
+    function importTasks(e){const file=e.target.files[0];if(!file) return;const reader=new FileReader();reader.onload=function(){tasks=JSON.parse(reader.result);saveTasks();renderTasks();};reader.readAsText(file);}
+    function editTask(i){const newText=prompt('Edit task:',tasks[i].text);if(newText!==null){tasks[i].text=newText;const newDue=prompt('Edit due date (YYYY-MM-DDTHH:MM):',tasks[i].due||'');tasks[i].due=newDue;saveTasks();renderTasks();}}
+    function getDragAfterElement(container, y) {
+      const draggableElements = [...container.querySelectorAll('.task:not(.dragging)')];
+      return draggableElements.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) {
+          return { offset: offset, element: child };
+        } else {
+          return closest;
+        }
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    document.getElementById('task-list').ondragover = e => e.preventDefault();
+
+    document.getElementById('task-list').ondrop = e => {
+      e.preventDefault();
+      const draggedIndex = parseInt(e.dataTransfer.getData('text/plain'));
+      const afterElement = getDragAfterElement(document.getElementById('task-list'), e.clientY);
+      const draggedTask = tasks.splice(draggedIndex, 1)[0];
+      if (afterElement) {
+        const afterTasksIndex = parseInt(afterElement.dataset.index);
+        tasks.splice(afterTasksIndex + 1, 0, draggedTask);
+      } else {
+        tasks.push(draggedTask);
+      }
+      saveTasks();
+      renderTasks();
+    };
+
